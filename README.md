@@ -76,7 +76,3 @@ across files, an undeclared extra column (IND), and IDs that repeat across count
   sequence would be safer.
 - Rows carried over from earlier days keep their old Age and Stale_Member until the
   next load recomputes them.
-
-## AI usage
-AI was used to plan the design, draft the SQL, and debug. Every step is verified by the
-automated tests in `notebooks/test_pipeline`.
