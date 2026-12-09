@@ -1,1 +1,1 @@
-# skypoints
+# skypoints-pipeline
