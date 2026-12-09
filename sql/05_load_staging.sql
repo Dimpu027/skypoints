@@ -28,7 +28,7 @@ TRUNCATE TABLE rejects_members;
 -- Parsed rows plus a "reasons" column (empty string = row is good)
 CREATE OR REPLACE TEMP VIEW v_parsed AS
 WITH c AS (
-  SELECT source_system, source_file, source_file_date, load_ts,
+  SELECT source_system, source_file, source_file_date, row_seq, load_ts,
          clean_str(member_name)      AS member_name,
          clean_str(member_id)        AS member_id,
          clean_str(enrollment_date)  AS enr_raw,
@@ -82,7 +82,7 @@ SELECT
   country_code, try_cast(post_raw AS INT), dob, is_active,
   CAST(floor(months_between(v_as_of_date, dob) / 12) AS INT) AS age,
   datediff(v_as_of_date, flight_date) > 90                   AS stale_member,
-  v_as_of_date, source_system, source_file, source_file_date, load_ts
+  v_as_of_date, source_system, source_file, source_file_date, row_seq, load_ts
 FROM v_parsed
 WHERE reasons = '';
 

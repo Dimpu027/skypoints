@@ -10,26 +10,25 @@ WITH checks AS (
     (SELECT count(*) FROM stg_members
       WHERE member_name IS NULL OR member_id IS NULL OR enrollment_date IS NULL) AS failed_rows
 
-  -- Key uniqueness: a member_key may exist once, in exactly one country table
-  UNION ALL SELECT 'member_key_unique_across_countries', 'ERROR',
-    (SELECT count(*) FROM (SELECT member_key FROM v_members_all
-                           GROUP BY member_key HAVING count(*) > 1))
+  -- Key uniqueness: exactly one row per member_key in the target
+  UNION ALL SELECT 'member_key_unique', 'ERROR',
+    (SELECT count(*) FROM (SELECT member_key FROM members
+                            GROUP BY member_key HAVING count(*) > 1))
 
-  -- Each row must sit in the table that matches its country
-  UNION ALL SELECT 'country_matches_table', 'ERROR',
-    (SELECT count(*) FROM v_members_all
-      WHERE (source_table = 'member_india'     AND country_code <> 'IND')
-         OR (source_table = 'member_usa'       AND country_code <> 'USA')
-         OR (source_table = 'member_australia' AND country_code <> 'AUS'))
+  -- Every target row's country must be configured in country_map
+  UNION ALL SELECT 'member_country_mapped', 'ERROR',
+    (SELECT count(*) FROM members
+      WHERE country_code IS NULL
+         OR country_code NOT IN (SELECT country_code FROM country_map))
 
   UNION ALL SELECT 'flight_before_enrollment', 'ERROR',
-    (SELECT count(*) FROM v_members_all WHERE flight_date < enrollment_date)
+    (SELECT count(*) FROM members WHERE flight_date < enrollment_date)
 
   UNION ALL SELECT 'enrollment_in_future', 'ERROR',
-    (SELECT count(*) FROM v_members_all WHERE enrollment_date > as_of_date)
+    (SELECT count(*) FROM members WHERE enrollment_date > as_of_date)
 
   UNION ALL SELECT 'age_out_of_range', 'ERROR',
-    (SELECT count(*) FROM v_members_all WHERE age < 0 OR age > 120)
+    (SELECT count(*) FROM members WHERE age < 0 OR age > 120)
 
   -- Row reconciliation: every landed row is either staged or rejected
   UNION ALL SELECT 'landing_reconciliation', 'ERROR',
@@ -37,10 +36,10 @@ WITH checks AS (
       - (SELECT count(*) FROM stg_members)
       - (SELECT count(*) FROM rejects_members))
 
-  -- Every staged member must have reached a target table
-  UNION ALL SELECT 'staged_members_missing_in_targets', 'ERROR',
+  -- Every staged member must have reached the target
+  UNION ALL SELECT 'staged_members_missing_in_members', 'ERROR',
     (SELECT count(DISTINCT member_key) FROM stg_members
-      WHERE member_key NOT IN (SELECT member_key FROM v_members_all))
+      WHERE member_key NOT IN (SELECT member_key FROM members))
 
   -- Redemptions
   UNION ALL SELECT 'redemption_mandatory_fields', 'ERROR',
@@ -62,18 +61,24 @@ WITH checks AS (
       WHERE source_system = 'PIPE' AND NOT member_id RLIKE '^[0-9]{6}$')
 
   UNION ALL SELECT 'tier_code_unknown', 'WARN',
-    (SELECT count(*) FROM v_members_all
+    (SELECT count(*) FROM members
       WHERE tier_code IS NOT NULL AND tier_code NOT IN ('GLD', 'SLV', 'PLT'))
 
   UNION ALL SELECT 'redemption_status_unknown', 'WARN',
     (SELECT count(*) FROM redemptions
       WHERE status NOT IN ('COMPLETED', 'PENDING'))
 
-  -- Transactions whose member is not in any country table
+  -- Transactions whose member is not in the target
   UNION ALL SELECT 'orphan_redemptions', 'WARN',
     (SELECT count(*) FROM redemptions r
-      LEFT JOIN v_members_all m ON r.member_id = m.member_key
+      LEFT JOIN members m ON r.member_id = m.member_key
       WHERE m.member_key IS NULL)
+
+  -- Genuinely unknown country codes (absent from country_map). Countries that ARE
+  -- configured never land here; this counts real gaps in the map for review.
+  UNION ALL SELECT 'unmapped_country_rejects', 'WARN',
+    (SELECT count(*) FROM rejects_members
+      WHERE reject_reason LIKE '%UNMAPPED_COUNTRY%')
 
   UNION ALL SELECT 'rejected_rows_to_review', 'WARN',
     (SELECT count(*) FROM rejects_members)

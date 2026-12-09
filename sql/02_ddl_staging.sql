@@ -8,7 +8,7 @@ CREATE OR REPLACE TABLE workspace.skypoints.stg_members (
   tier_code        STRING,
   agent_name       STRING,
   state            STRING,
-  country_code     STRING,   -- standardised: IND / USA / AUS (via country_map)
+  country_code     STRING,   -- standardised via country_map (IND / USA / AUS / PHIL / CAN / ...)
   post_code        INT,
   dob              DATE,
   is_active        STRING,
@@ -18,6 +18,7 @@ CREATE OR REPLACE TABLE workspace.skypoints.stg_members (
   source_system    STRING,
   source_file      STRING,
   source_file_date DATE,
+  row_seq          BIGINT,   -- position of the record within its source file
   load_ts          TIMESTAMP
 );
 
@@ -31,15 +32,19 @@ CREATE OR REPLACE TABLE workspace.skypoints.rejects_members (
   load_ts        TIMESTAMP
 );
 
--- COUNTRY MAP: standardises country codes and decides the target table.
+-- COUNTRY MAP: the ONLY place a country is configured. It standardises raw country
+-- codes and names the per-country view over the members table. Adding a country is
+-- one INSERT here; the load, the target and the views all follow automatically.
 CREATE OR REPLACE TABLE workspace.skypoints.country_map (
   raw_code     STRING,
   country_code STRING,
-  target_table STRING
+  target_table STRING    -- name of the per-country view over members
 );
 
 INSERT INTO workspace.skypoints.country_map VALUES
-  ('IND', 'IND', 'member_india'),
-  ('USA', 'USA', 'member_usa'),
-  ('AUS', 'AUS', 'member_australia'),
-  ('AU',  'AUS', 'member_australia');
+  ('IND',  'IND',  'member_india'),
+  ('USA',  'USA',  'member_usa'),
+  ('AUS',  'AUS',  'member_australia'),
+  ('AU',   'AUS',  'member_australia'),
+  ('PHIL', 'PHIL', 'member_philippines'),
+  ('CAN',  'CAN',  'member_canada');

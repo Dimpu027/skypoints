@@ -47,15 +47,10 @@ ON t.txn_id = s.txn_id
 WHEN MATCHED THEN UPDATE SET *
 WHEN NOT MATCHED THEN INSERT *;
 
--- All members across the three country tables (small view; the join lives here)
-CREATE OR REPLACE VIEW v_members_all AS
-SELECT *, 'member_india'     AS source_table FROM member_india
-UNION ALL SELECT *, 'member_usa'       FROM member_usa
-UNION ALL SELECT *, 'member_australia' FROM member_australia;
-
--- Redemptions joined to member profile (LEFT JOIN keeps orphan transactions visible)
+-- Redemptions joined to the member profile (LEFT JOIN keeps orphan transactions
+-- visible for validation). One unified members table: a plain join, no union view.
 CREATE OR REPLACE VIEW v_redemptions_with_member AS
 SELECT r.txn_id, r.txn_date, r.partner, r.miles_redeemed, r.status,
        r.member_id, m.member_name, m.country_code, m.tier_code, m.stale_member
 FROM redemptions r
-LEFT JOIN v_members_all m ON r.member_id = m.member_key;
+LEFT JOIN members m ON r.member_id = m.member_key;
