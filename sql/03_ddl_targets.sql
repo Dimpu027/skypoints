@@ -20,5 +20,8 @@ CREATE OR REPLACE TABLE workspace.skypoints.member_india (
 );
 
 -- Same structure for the other countries.
-CREATE OR REPLACE TABLE workspace.skypoints.member_usa       LIKE workspace.skypoints.member_india;
-CREATE OR REPLACE TABLE workspace.skypoints.member_australia LIKE workspace.skypoints.member_india;
+CREATE OR REPLACE TABLE workspace.skypoints.member_usa
+  AS SELECT * FROM workspace.skypoints.member_india WHERE 1 = 0;
+
+CREATE OR REPLACE TABLE workspace.skypoints.member_australia
+  AS SELECT * FROM workspace.skypoints.member_india WHERE 1 = 0;
